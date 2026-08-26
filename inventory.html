@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockLite — Inventory Management</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f1f5f9;--card:#ffffff;--border:#e2e8f0;--text:#0f172a;--muted:#64748b;
+  --primary:#4f46e5;--primary-dark:#4338ca;--primary-soft:#eef2ff;
+  --green:#16a34a;--green-bg:#dcfce7;--green-text:#15803d;
+  --amber-bg:#fef3c7;--amber-text:#b45309;
+  --red:#dc2626;--red-bg:#fee2e2;--red-text:#b91c1c;
+  --orange:#ea580c;
+  --radius:12px;
+  --shadow:0 1px 3px rgba(15,23,42,.08),0 1px 2px rgba(15,23,42,.04);
+}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+.app{display:flex;min-height:100vh}
+
+.sidebar{width:240px;background:#0f172a;color:#cbd5e1;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;flex-shrink:0}
+.brand{display:flex;gap:10px;align-items:center;padding:20px 18px;border-bottom:1px solid #1e293b}
+.brand-icon{width:38px;height:38px;background:var(--primary);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.brand-icon svg{width:20px;height:20px;stroke:#fff}
+.brand-name{font-weight:700;color:#f8fafc;font-size:16px;letter-spacing:.2px}
+.brand-sub{font-size:11px;color:#64748b}
+.nav{display:flex;flex-direction:column;gap:4px;padding:14px 10px;flex:1}
+.nav-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#94a3b8;font-weight:500;text-align:left;transition:background .15s,color .15s;width:100%}
+.nav-btn svg{width:18px;height:18px;stroke:currentColor;flex-shrink:0}
+.nav-btn:hover{background:#1e293b;color:#e2e8f0}
+.nav-btn.active{background:var(--primary);color:#fff}
+.sidebar-foot{padding:14px;border-top:1px solid #1e293b;display:flex;flex-direction:column;gap:8px}
+.ghost-btn{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;color:#94a3b8;font-size:12.5px;border:1px solid #334155;transition:all .15s;width:100%}
+.ghost-btn svg{width:15px;height:15px;stroke:currentColor}
+.ghost-btn:hover{border-color:#64748b;color:#e2e8f0;background:#1e293b}
+
+.main{flex:1;padding:24px 28px;min-width:0}
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.topbar h1{font-size:22px;font-weight:700}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.topbar-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:9px;font-weight:600;font-size:13.5px;transition:all .15s;border:1px solid transparent}
+.btn svg{width:16px;height:16px;stroke:currentColor}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-dark)}
+.btn-in{background:var(--green);color:#fff}
+.btn-in:hover{background:#15803d}
+.btn-out{background:var(--orange);color:#fff}
+.btn-out:hover{background:#c2410c}
+.btn-outline{background:var(--card);border-color:var(--border);color:var(--text)}
+.btn-outline:hover{border-color:#94a3b8;background:#f8fafc}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{background:#b91c1c}
+.btn-light{background:#f8fafc;border-color:var(--border);color:var(--muted)}
+.btn-light:hover{color:var(--text);border-color:#94a3b8}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:20px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center}
+.stat-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.stat-icon svg{width:20px;height:20px}
+.stat-value{font-size:20px;font-weight:700;line-height:1.2}
+.stat-label{font-size:12px;color:var(--muted);font-weight:500}
+
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.panel-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border)}
+.panel-head h2{font-size:14.5px;font-weight:700}
+.panel-head .hint{font-size:12px;color:var(--muted)}
+.table-panel{overflow-x:auto}
+
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);background:#f8fafc;white-space:nowrap;font-weight:600}
+td{padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#f8fafc}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+th.num{text-align:right}
+
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.badge-ok{background:var(--green-bg);color:var(--green-text)}
+.badge-low{background:var(--amber-bg);color:var(--amber-text)}
+.badge-out{background:var(--red-bg);color:var(--red-text)}
+.badge-in{background:var(--green-bg);color:var(--green-text)}
+.badge-outmove{background:#ffedd5;color:#c2410c}
+
+.toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.toolbar input,.toolbar select{padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--card);outline:none;min-width:0}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.toolbar input{flex:1;min-width:180px}
+.toolbar .spacer{flex:1}
+
+.row-actions{display:flex;gap:4px;justify-content:flex-end}
+.icon-btn{width:30px;height:30px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);background:var(--card);color:var(--muted);transition:all .12s}
+.icon-btn svg{width:15px;height:15px;stroke:currentColor}
+.icon-btn:hover{color:var(--text);border-color:#94a3b8;background:#f8fafc}
+.icon-btn.in:hover{color:var(--green-text);border-color:var(--green);background:var(--green-bg)}
+.icon-btn.out:hover{color:#c2410c;border-color:var(--orange);background:#ffedd5}
+.icon-btn.del:hover{color:var(--red-text);border-color:var(--red);background:var(--red-bg)}
+
+.sku{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--muted);background:#f1f5f9;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.pname{font-weight:600}
+
+.empty{padding:44px 20px;text-align:center;color:var(--muted)}
+.empty svg{width:40px;height:40px;stroke:#cbd5e1;margin-bottom:10px}
+.empty p{font-size:13.5px}
+.empty .big{font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px}
+
+.activity-item{display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid var(--border)}
+.activity-item:last-child{border-bottom:none}
+.activity-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.activity-icon svg{width:16px;height:16px}
+.activity-icon.in{background:var(--green-bg)}
+.activity-icon.in svg{stroke:var(--green-text)}
+.activity-icon.out{background:#ffedd5}
+.activity-icon.out svg{stroke:#c2410c}
+.activity-main{flex:1;min-width:0}
+.activity-title{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.activity-sub{font-size:12px;color:var(--muted)}
+.activity-qty{font-weight:700;font-size:13px;white-space:nowrap}
+.activity-qty.in{color:var(--green-text)}
+.activity-qty.out{color:#c2410c}
+
+.qty-cell{font-weight:700}
+.qty-low{color:var(--amber-text)}
+.qty-out{color:var(--red-text)}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;opacity:0;pointer-events:none;transition:opacity .18s}
+.modal-overlay.open{opacity:1;pointer-events:auto}
+.modal{background:var(--card);border-radius:14px;width:100%;max-width:460px;box-shadow:0 20px 50px rgba(15,23,42,.3);transform:translateY(10px) scale(.98);transition:transform .18s;max-height:92vh;overflow-y:auto}
+.modal-overlay.open .modal{transform:none}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:18px 22px 0}
+.modal-head h3{font-size:17px;font-weight:700}
+.modal-close{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.modal-close:hover{background:#f1f5f9;color:var(--text)}
+.modal-close svg{width:16px;height:16px;stroke:currentColor}
+.modal-body{padding:16px 22px 22px}
+.field{margin-bottom:13px}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:5px;color:#334155}
+.field input,.field select,.field textarea{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:#fff;outline:none;transition:border-color .12s,box-shadow .12s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.field textarea{resize:vertical;min-height:64px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-hint{font-size:12px;color:var(--muted);margin-top:5px}
+.preview-box{background:var(--primary-soft);border-radius:9px;padding:10px 14px;font-size:13px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.preview-box strong{color:var(--primary-dark)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.stock-pill{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#f1f5f9;color:var(--muted)}
+
+.toast-wrap{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:100}
+.toast{display:flex;align-items:center;gap:10px;background:#0f172a;color:#f1f5f9;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.3);font-size:13.5px;font-weight:500;animation:toastIn .22s ease;max-width:340px}
+.toast svg{width:17px;height:17px;flex-shrink:0}
+.toast.success svg{stroke:#4ade80}
+.toast.error svg{stroke:#f87171}
+.toast.info svg{stroke:#60a5fa}
+.toast.hide{animation:toastOut .2s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(8px)}}
+
+.hidden{display:none!important}
+.view{animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+@media(max-width:980px){.panels{grid-template-columns:1fr}}
+@media(max-width:860px){
+  .app{flex-direction:column}
+  .sidebar{width:100%;height:auto;position:static;flex-direction:row;align-items:center;padding:0 8px}
+  .brand{border-bottom:none;padding:12px 10px}
+  .brand-sub{display:none}
+  .nav{flex-direction:row;padding:8px 4px;flex:1;justify-content:center}
+  .nav-btn{padding:8px 10px}
+  .nav-btn span{display:none}
+  .sidebar-foot{display:none}
+  .main{padding:16px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">StockLite</div>
+        <div class="brand-sub">Inventory Management</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-btn active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span>Dashboard</span>
+      </button>
+      <button class="nav-btn" data-view="products">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7l-8-4-8 4v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4"/><path d="M12 11v10"/></svg>
+        <span>Products</span>
+      </button>
+      <button class="nav-btn" data-view="history">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        <span>History</span>
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <button class="ghost-btn" id="btnExportProducts">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+        Export Products (CSV)
+      </button>
+      <button class="ghost-btn" id="btnResetDemo">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        Reset Demo Data
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle">Dashboard</h1>
+        <p class="sub" id="viewSub">Overview of your inventory health</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-outline" id="btnAddProduct">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Add Product
+        </button>
+        <button class="btn btn-in" id="btnStockIn">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+          Stock In
+        </button>
+        <button class="btn btn-out" id="btnStockOut">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 19h16"/></svg>
+          Stock Out
+        </button>
+      </div>
+    </header>
+
+    <section id="view-dashboard" class="view">
+      <div class="stats" id="statCards"></div>
+      <div class="panels">
+        <div class="panel">
+          <div class="panel-head"><h2>Low Stock Alerts</h2><span class="hint">At or below reorder level</span></div>
+          <div id="lowStockWrap"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Recent Activity</h2><span class="hint">Last 8 movements</span></div>
+          <div id="recentWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-products" class="view hidden">
+      <div class="toolbar">
+        <input type="text" id="pSearch" placeholder="Search by name or SKU...">
+        <select id="pCategory"></select>
+      </div>
+      <div class="panel table-panel">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th><th>Product</th><th>Category</th>
+              <th class="num">Unit Price</th><th class="num">In Stock</th><th class="num">Reorder At</th>
+              <th>Status</th><th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="pBody"></tbody>
+        </table>
+        <div id="pEmpty" class="empty hidden"></div>
+      </div>
+    </section>
+
+    <section id="view-history" class="view hidden">
+      <div class="toolbar">
+        <select id="hType">
+          <option value="">All Movements</option>
+          <option value="in">Stock In</option>
+          <option value="out">Stock Out</option>
+        </select>
+        <select id="hProduct"></select>
+        <input type="text" id="hSearch" placeholder="Search notes...">
+        <span class="spacer"></span>
+        <button class="btn btn-outline" id="btnExportHistory">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+          Export CSV
+        </button>
+      </div>
+      <div class="panel table-panel">
+        <table>
+          <thead>
+            <tr>
+              <th>Date &amp; Time</th><th>Product</th><th>Type</th>
+              <th class="num">Quantity</th><th class="num">Balance After</th><th>Note</th>
+            </tr>
+          </thead>
+          <tbody id="hBody"></tbody>
+        </table>
+        <div id="hEmpty" class="empty hidden"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-overlay" id="productModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="productModalTitle">Add Product</h3>
+      <button class="modal-close" data-close="productModal"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <form id="productForm">
+        <div class="field">
+          <label for="fName">Product Name *</label>
+          <input type="text" id="fName" required maxlength="80" placeholder="e.g. A4 Copy Paper">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="fSku">SKU *</label>
+            <input type="text" id="fSku" required maxlength="24" placeholder="e.g. PAP-001">
+          </div>
+          <div class="field">
+            <label for="fCategory">Category</label>
+            <input type="text" id="fCategory" maxlength="40" placeholder="e.g. Office Supplies" list="catList">
+            <datalist id="catList"></datalist>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="fPrice">Unit Price</label>
+            <input type="number" id="fPrice" min="0" step="0.01" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label for="fReorder">Reorder Level</label>
+            <input type="number" id="fReorder" min="0" step="1" value="5">
+          </div>
+        </div>
+        <div class="field" id="initQtyField">
+          <label for="fQty">Initial Quantity</label>
+          <input type="number" id="fQty" min="0" step="1" value="0">
+          <div class="form-hint">Recorded as a Stock In entry in history.</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-light" data-close="productModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="productSubmitBtn">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="stockModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="stockModalTitle">Stock In</h3>
+      <button class="modal-close" data-close="stockModal"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <form id="stockForm">
+        <div class="field">
+          <label for="sProduct">Product *</label>
+          <select id="sProduct" required></select>
+        </div>
+        <div class="field">
+          <label for="sQty">Quantity *</label>
+          <input type="number" id="sQty" min="1" step="1" required placeholder="0">
+        </div>
+        <div class="preview-box">
+          <span>Current stock: <strong id="sCurrent">0</strong></span>
+          <span>After this: <strong id="sAfter">0</strong></span>
+        </div>
+        <div class="field">
+          <label for="sNote">Note</label>
+          <textarea id="sNote" maxlength="200" placeholder="e.g. Supplier delivery, issued to Marketing dept..."></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-light" data-close="stockModal">Cancel</button>
+          <button type="submit" class="btn btn-in" id="stockSubmitBtn">Confirm Stock In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-head">
+      <h3 id="confirmTitle">Are you sure?</h3>
+      <button class="modal-close" data-close="confirmModal"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmMsg" style="color:var(--muted);font-size:13.5px"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" data-close="confirmModal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmOk">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const DB_KEY = 'stocklite_db_v1';
+const money = new Intl.NumberFormat(undefined, {style:'currency', currency:'USD'});
+
+const ICONS = {
+  box:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7l-8-4-8 4v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4"/><path d="M12 11v10"/></svg>',
+  layers:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>',
+  dollar:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 6H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/></svg>',
+  alert:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>',
+  pencil:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01"/><path d="M12 12v4"/></svg>'
+};
+
+let db = loadDB();
+let currentView = 'dashboard';
+let editingId = null;
+let stockType = 'in';
+let confirmCb = null;
+
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(DB_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && Array.isArray(parsed.products) && Array.isArray(parsed.transactions)) return parsed;
+    }
+  }catch(e){}
+  return seedDB();
+}
+
+function seedDB(){
+  const now = Date.now();
+  const items = [
+    ['A4 Copy Paper','PAP-001','Office Supplies',4.5,120,20],
+    ['Ballpoint Pen (Blue)','PEN-014','Office Supplies',0.75,35,15],
+    ['Printer Toner HP-26A','TNR-026','Electronics',68,4,3],
+    ['USB Flash Drive 32GB','USB-032','Electronics',7.9,18,8],
+    ['Stapler Heavy Duty','STP-005','Office Supplies',12,6,4],
+    ['Whiteboard Markers (Set)','MRK-010','Office Supplies',5.25,0,10],
+    ['Ethernet Cable 2m','CBL-002','Electronics',3.4,42,12],
+    ['Notebook A5 Ruled','NTB-015','Office Supplies',1.8,9,10]
+  ];
+  const products = items.map((it,i)=>({
+    id: uid(), sku: it[1], name: it[0], category: it[2],
+    price: it[3], qty: it[4], reorder: it[5], created: now - (items.length-i)*86400000
+  }));
+  const transactions = products.map((p,i)=>({
+    id: uid(), ts: p.created, productId: p.id, productName: p.name, sku: p.sku,
+    type: 'in', qty: p.qty, note: 'Initial stock', balance: p.qty
+  })).filter(t=>t.qty>0);
+  const data = {products, transactions};
+  localStorage.setItem(DB_KEY, JSON.stringify(data));
+  return data;
+}
+
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtDate(ts){ return new Date(ts).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}); }
+function getProduct(id){ return db.products.find(p=>p.id===id); }
+function statusOf(p){ return p.qty===0 ? 'out' : (p.qty<=p.reorder ? 'low' : 'ok'); }
+
+function toast(msg, type){
+  type = type || 'success';
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = (type==='success'?ICONS.check : type==='error'?ICONS.x : ICONS.info) + '<span>' + esc(msg) + '</span>';
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.classList.add('hide'); setTimeout(()=>el.remove(), 220); }, 2600);
+}
+
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('[data-close]').forEach(b=>{
+  b.addEventListener('click', ()=>closeModal(b.dataset.close));
+});
+document.querySelectorAll('.modal-overlay').forEach(ov=>{
+  ov.addEventListener('mousedown', e=>{ if(e.target===ov) ov.classList.remove('open'); });
+});
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape') document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));
+});
+
+const VIEW_META = {
+  dashboard: ['Dashboard','Overview of your inventory health'],
+  products: ['Products','Manage your product catalog'],
+  history: ['Stock History','Full log of stock-in and stock-out movements']
+};
+
+function switchView(name){
+  currentView = name;
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.view===name));
+  document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));
+  document.getElementById('view-'+name).classList.remove('hidden');
+  document.getElementById('viewTitle').textContent = VIEW_META[name][0];
+  document.getElementById('viewSub').textContent = VIEW_META[name][1];
+  renderAll();
+}
+
+document.querySelectorAll('.nav-btn').forEach(b=>{
+  b.addEventListener('click', ()=>switchView(b.dataset.view));
+});
+
+function renderAll(){
+  renderDashboard();
+  renderProducts();
+  renderHistory();
+  renderCategoryFilter();
+  renderHistoryProductFilter();
+  renderCatDatalist();
+}
+
+function renderDashboard(){
+  const totalProducts = db.products.length;
+  const totalUnits = db.products.reduce((s,p)=>s+p.qty,0);
+  const totalValue = db.products.reduce((s,p)=>s+p.qty*p.price,0);
+  const lowCount = db.products.filter(p=>statusOf(p)!=='ok').length;
+
+  const cards = [
+    {label:'Total Products', value: totalProducts, icon: ICONS.box, bg:'var(--primary-soft)', fg:'var(--primary)'},
+    {label:'Total Units in Stock', value: totalUnits.toLocaleString(), icon: ICONS.layers, bg:'#e0f2fe', fg:'#0284c7'},
+    {label:'Inventory Value', value: money.format(totalValue), icon: ICONS.dollar, bg:'var(--green-bg)', fg:'var(--green-text)'},
+    {label:'Low / Out of Stock', value: lowCount, icon: ICONS.alert, bg: lowCount?'var(--red-bg)':'var(--green-bg)', fg: lowCount?'var(--red-text)':'var(--green-text)'}
+  ];
+  document.getElementById('statCards').innerHTML = cards.map(c=>
+    '<div class="stat"><div class="stat-icon" style="background:'+c.bg+'">'+c.icon.replace('stroke="currentColor"','')+'</div><div><div class="stat-value">'+c.value+'</div><div class="stat-label">'+c.label+'</div></div></div>'
+  ).join('');
+  document.querySelectorAll('#statCards .stat-icon svg').forEach((s,i)=>s.style.stroke=cards[i].fg);
+
+  const low = db.products.filter(p=>statusOf(p)!=='ok').sort((a,b)=>a.qty-b.qty).slice(0,8);
+  const lowWrap = document.getElementById('lowStockWrap');
+  if(!low.length){
+    lowWrap.innerHTML = '<div class="empty">'+ICONS.check+'<p>All products are sufficiently stocked.</p></div>';
+  }else{
+    lowWrap.innerHTML = '<table><thead><tr><th>Product</th><th class="num">In Stock</th><th class="num">Reorder At</th><th></th></tr></thead><tbody>' +
+      low.map(p=>{
+        const st = statusOf(p);
+        return '<tr><td><span class="pname">'+esc(p.name)+'</span><br><span class="sku">'+esc(p.sku)+'</span></td>' +
+          '<td class="num qty-cell '+(st==='out'?'qty-out':'qty-low')+'">'+p.qty+'</td>' +
+          '<td class="num">'+p.reorder+'</td>' +
+          '<td style="text-align:right"><button class="btn btn-in" style="padding:5px 10px;font-size:12px" onclick="openStockModal(\'in\',\''+p.id+'\')">Restock</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  const recent = [...db.transactions].sort((a,b)=>b.ts-a.ts).slice(0,8);
+  const recentWrap = document.getElementById('recentWrap');
+  if(!recent.length){
+    recentWrap.innerHTML = '<div class="empty">'+ICONS.info+'<p>No stock movements yet.</p></div>';
+  }else{
+    recentWrap.innerHTML = recent.map(t=>
+      '<div class="activity-item"><div class="activity-icon '+t.type+'">'+(t.type==='in'?ICONS.down:ICONS.up)+'</div>' +
+      '<div class="activity-main"><div class="activity-title">'+esc(t.productName)+'</div>' +
+      '<div class="activity-sub">'+fmtDate(t.ts)+(t.note?' &middot; '+esc(t.note):'')+'</div></div>' +
+      '<div class="activity-qty '+t.type+'">'+(t.type==='in'?'+':'&minus;')+t.qty+'</div></div>'
+    ).join('');
+  }
+}
+
+function renderCategoryFilter(){
+  const sel = document.getElementById('pCategory');
+  const cur = sel.value;
+  const cats = [...new Set(db.products.map(p=>p.category).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All Categories</option>' + cats.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+  sel.value = cur;
+}
+
+function renderCatDatalist(){
+  const cats = [...new Set(db.products.map(p=>p.category).filter(Boolean))].sort();
+  document.getElementById('catList').innerHTML = cats.map(c=>'<option value="'+esc(c)+'">').join('');
+}
+
+function renderProducts(){
+  const q = document.getElementById('pSearch').value.trim().toLowerCase();
+  const cat = document.getElementById('pCategory').value;
+  let list = db.products.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  if(q) list = list.filter(p=>p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q));
+  if(cat) list = list.filter(p=>p.category===cat);
+
+  const body = document.getElementById('pBody');
+  const empty = document.getElementById('pEmpty');
+  if(!list.length){
+    body.innerHTML = '';
+    empty.classList.remove('hidden');
+    empty.innerHTML = ICONS.box + '<p class="big">No products found</p><p>' +
+      (db.products.length ? 'Try adjusting your search or filter.' : 'Click "Add Product" to create your first item.') + '</p>';
+    return;
+  }
+  empty.classList.add('hidden');
+  body.innerHTML = list.map(p=>{
+    const st = statusOf(p);
+    const badge = st==='ok' ? '<span class="badge badge-ok">In Stock</span>' : st==='low' ? '<span class="badge badge-low">Low Stock</span>' : '<span class="badge badge-out">Out of Stock</span>';
+    return '<tr>' +
+      '<td><span class="sku">'+esc(p.sku)+'</span></td>' +
+      '<td class="pname">'+esc(p.name)+'</td>' +
+      '<td>'+esc(p.category||'—')+'</td>' +
+      '<td class="num">'+money.format(p.price)+'</td>' +
+      '<td class="num qty-cell '+(st==='out'?'qty-out':st==='low'?'qty-low':'')+'">'+p.qty+'</td>' +
+      '<td class="num">'+p.reorder+'</td>' +
+      '<td>'+badge+'</td>' +
+      '<td><div class="row-actions">' +
+        '<button class="icon-btn in" title="Stock In" onclick="openStockModal(\'in\',\''+p.id+'\')">'+ICONS.down+'</button>' +
+        '<button class="icon-btn out" title="Stock Out" onclick="openStockModal(\'out\',\''+p.id+'\')">'+ICONS.up+'</button>' +
+        '<button class="icon-btn" title="Edit" onclick="openProductModal(\''+p.id+'\')">'+ICONS.pencil+'</button>' +
+        '<button class="icon-btn del" title="Delete" onclick="askDeleteProduct(\''+p.id+'\')">'+ICONS.trash+'</button>' +
+      '</div></td></tr>';
+  }).join('');
+}
+
+document.getElementById('pSearch').addEventListener('input', renderProducts);
+document.getElementById('pCategory').addEventListener('change', renderProducts);
+
+function renderHistoryProductFilter(){
+  const sel = document.getElementById('hProduct');
+  const cur = sel.value;
+  const seen = new Map();
+  db.transactions.forEach(t=>{ if(!seen.has(t.productId)) seen.set(t.productId, t.productName); });
+  db.products.forEach(p=>seen.set(p.id, p.name));
+  const opts = [...seen.entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+  sel.innerHTML = '<option value="">All Products</option>' + opts.map(([id,name])=>'<option value="'+id+'">'+esc(name)+'</option>').join('');
+  sel.value = cur;
+}
+
+function renderHistory(){
+  const type = document.getElementById('hType').value;
+  const pid = document.getElementById('hProduct').value;
+  const q = document.getElementById('hSearch').value.trim().toLowerCase();
+  let list = db.transactions.slice().sort((a,b)=>b.ts-a.ts);
+  if(type) list = list.filter(t=>t.type===type);
+  if(pid) list = list.filter(t=>t.productId===pid);
+  if(q) list = list.filter(t=>(t.note||'').toLowerCase().includes(q)||t.productName.toLowerCase().includes(q)||t.sku.toLowerCase().includes(q));
+
+  const body = document.getElementById('hBody');
+  const empty = document.getElementById('hEmpty');
+  if(!list.length){
+    body.innerHTML = '';
+    empty.classList.remove('hidden');
+    empty.innerHTML = ICONS.info + '<p class="big">No movements found</p><p>Stock In / Stock Out entries will appear here.</p>';
+    return;
+  }
+  empty.classList.add('hidden');
+  body.innerHTML = list.map(t=>
+    '<tr><td style="white-space:nowrap">'+fmtDate(t.ts)+'</td>' +
+    '<td><span class="pname">'+esc(t.productName)+'</span> <span class="sku">'+esc(t.sku)+'</span></td>' +
+    '<td>'+(t.type==='in'?'<span class="badge badge-in">Stock In</span>':'<span class="badge badge-outmove">Stock Out</span>')+'</td>' +
+    '<td class="num" style="font-weight:700;color:'+(t.type==='in'?'var(--green-text)':'#c2410c')+'">'+(t.type==='in'?'+':'&minus;')+t.qty+'</td>' +
+    '<td class="num">'+t.balance+'</td>' +
+    '<td style="color:var(--muted)">'+esc(t.note||'—')+'</td></tr>'
+  ).join('');
+}
+
+document.getElementById('hType').addEventListener('change', renderHistory);
+document.getElementById('hProduct').addEventListener('change', renderHistory);
+document.getElementById('hSearch').addEventListener('input', renderHistory);
+
+function openProductModal(id){
+  editingId = id || null;
+  const form = document.getElementById('productForm');
+  form.reset();
+  document.getElementById('fReorder').value = 5;
+  document.getElementById('fQty').value = 0;
+  if(id){
+    const p = getProduct(id);
+    if(!p) return;
+    document.getElementById('productModalTitle').textContent = 'Edit Product';
+    document.getElementById('productSubmitBtn').textContent = 'Save Changes';
+    document.getElementById('fName').value = p.name;
+    document.getElementById('fSku').value = p.sku;
+    document.getElementById('fCategory').value = p.category;
+    document.getElementById('fPrice').value = p.price;
+    document.getElementById('fReorder').value = p.reorder;
+    document.getElementById('initQtyField').classList.add('hidden');
+  }else{
+    document.getElementById('productModalTitle').textContent = 'Add Product';
+    document.getElementById('productSubmitBtn').textContent = 'Save Product';
+    document.getElementById('initQtyField').classList.remove('hidden');
+  }
+  openModal('productModal');
+  setTimeout(()=>document.getElementById('fName').focus(), 60);
+}
+
+document.getElementById('btnAddProduct').addEventListener('click', ()=>openProductModal());
+
+document.getElementById('productForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const name = document.getElementById('fName').value.trim();
+  const sku = document.getElementById('fSku').value.trim();
+  const category = document.getElementById('fCategory').value.trim();
+  const price = Math.max(0, parseFloat(document.getElementById('fPrice').value)||0);
+  const reorder = Math.max(0, Math.floor(parseFloat(document.getElementById('fReorder').value)||0));
+
+  if(!name || !sku) return;
+  const dup = db.products.find(p=>p.sku.toLowerCase()===sku.toLowerCase() && p.id!==editingId);
+  if(dup){ toast('SKU "'+sku+'" already exists ('+dup.name+')', 'error'); return; }
+
+  if(editingId){
+    const p = getProduct(editingId);
+    Object.assign(p, {name, sku, category, price, reorder});
+    toast('Product updated');
+  }else{
+    const initQty = Math.max(0, Math.floor(parseFloat(document.getElementById('fQty').value)||0));
+    const p = {id: uid(), name, sku, category, price, reorder, qty: initQty, created: Date.now()};
+    db.products.push(p);
+    if(initQty>0){
+      db.transactions.push({id: uid(), ts: Date.now(), productId: p.id, productName: p.name, sku: p.sku, type:'in', qty: initQty, note:'Initial stock', balance: initQty});
+    }
+    toast('Product added');
+  }
+  saveDB();
+  closeModal('productModal');
+  renderAll();
+});
+
+function openStockModal(type, productId){
+  if(!db.products.length){ toast('Add a product first', 'error'); return; }
+  stockType = type;
+  const title = document.getElementById('stockModalTitle');
+  const btn = document.getElementById('stockSubmitBtn');
+  title.textContent = type==='in' ? 'Stock In' : 'Stock Out';
+  btn.textContent = type==='in' ? 'Confirm Stock In' : 'Confirm Stock Out';
+  btn.className = 'btn ' + (type==='in' ? 'btn-in' : 'btn-out');
+
+  const sel = document.getElementById('sProduct');
+  sel.innerHTML = db.products.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>
+    '<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.sku)+') &mdash; '+p.qty+' in stock</option>'
+  ).join('');
+  if(productId && getProduct(productId)) sel.value = productId;
+
+  document.getElementById('sQty').value = '';
+  document.getElementById('sNote').value = '';
+  updateStockPreview();
+  openModal('stockModal');
+  setTimeout(()=>document.getElementById('sQty').focus(), 60);
+}
+
+function updateStockPreview(){
+  const p = getProduct(document.getElementById('sProduct').value);
+  const qty = Math.max(0, Math.floor(parseFloat(document.getElementById('sQty').value)||0));
+  const cur = p ? p.qty : 0;
+  document.getElementById('sCurrent').textContent = cur;
+  const after = stockType==='in' ? cur+qty : Math.max(0, cur-qty);
+  const el = document.getElementById('sAfter');
+  el.textContent = after;
+  el.style.color = (stockType==='out' && qty>cur) ? 'var(--red)' : '';
+}
+
+document.getElementById('sProduct').addEventListener('change', updateStockPreview);
+document.getElementById('sQty').addEventListener('input', updateStockPreview);
+
+document.getElementById('btnStockIn').addEventListener('click', ()=>openStockModal('in'));
+document.getElementById('btnStockOut').addEventListener('click', ()=>openStockModal('out'));
+
+document.getElementById('stockForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const p = getProduct(document.getElementById('sProduct').value);
+  const qty = Math.floor(parseFloat(document.getElementById('sQty').value));
+  const note = document.getElementById('sNote').value.trim();
+  if(!p){ toast('Select a product', 'error'); return; }
+  if(!qty || qty<1){ toast('Enter a quantity of at least 1', 'error'); return; }
+  if(stockType==='out' && qty>p.qty){ toast('Insufficient stock — only '+p.qty+' available', 'error'); return; }
+
+  p.qty += stockType==='in' ? qty : -qty;
+  db.transactions.push({
+    id: uid(), ts: Date.now(), productId: p.id, productName: p.name, sku: p.sku,
+    type: stockType, qty, note, balance: p.qty
+  });
+  saveDB();
+  closeModal('stockModal');
+  toast((stockType==='in' ? 'Stocked in ' : 'Stocked out ') + qty + ' × ' + p.name);
+  renderAll();
+});
+
+function askDeleteProduct(id){
+  const p = getProduct(id);
+  if(!p) return;
+  document.getElementById('confirmTitle').textContent = 'Delete product?';
+  document.getElementById('confirmMsg').innerHTML =
+    '<strong>'+esc(p.name)+'</strong> ('+esc(p.sku)+') will be removed from the catalog. Its history entries will be kept.';
+  confirmCb = ()=>{
+    db.products = db.products.filter(x=>x.id!==id);
+    saveDB();
+    toast('Product deleted');
+    renderAll();
+  };
+  openModal('confirmModal');
+}
+
+document.getElementById('confirmOk').addEventListener('click', ()=>{
+  if(confirmCb) confirmCb();
+  confirmCb = null;
+  closeModal('confirmModal');
+});
+
+function downloadCSV(filename, rows){
+  const csv = rows.map(r=>r.map(c=>{
+    const s = String(c ?? '');
+    return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  }).join(',')).join('\r\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+document.getElementById('btnExportProducts').addEventListener('click', ()=>{
+  if(!db.products.length){ toast('No products to export', 'info'); return; }
+  const rows = [['SKU','Name','Category','Unit Price','Quantity','Reorder Level','Status']];
+  db.products.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(p=>{
+    rows.push([p.sku, p.name, p.category, p.price.toFixed(2), p.qty, p.reorder, statusOf(p)==='ok'?'In Stock':statusOf(p)==='low'?'Low Stock':'Out of Stock']);
+  });
+  downloadCSV('products_'+new Date().toISOString().slice(0,10)+'.csv', rows);
+  toast('Products exported');
+});
+
+document.getElementById('btnExportHistory').addEventListener('click', ()=>{
+  if(!db.transactions.length){ toast('No history to export', 'info'); return; }
+  const rows = [['Date','Product','SKU','Type','Quantity','Balance After','Note']];
+  db.transactions.slice().sort((a,b)=>b.ts-a.ts).forEach(t=>{
+    rows.push([new Date(t.ts).toLocaleString(), t.productName, t.sku, t.type==='in'?'Stock In':'Stock Out', t.qty, t.balance, t.note||'']);
+  });
+  downloadCSV('stock_history_'+new Date().toISOString().slice(0,10)+'.csv', rows);
+  toast('History exported');
+});
+
+document.getElementById('btnResetDemo').addEventListener('click', ()=>{
+  document.getElementById('confirmTitle').textContent = 'Reset demo data?';
+  document.getElementById('confirmMsg').textContent = 'All current products and history will be replaced with fresh sample data.';
+  confirmCb = ()=>{
+    localStorage.removeItem(DB_KEY);
+    db = seedDB();
+    toast('Demo data reset');
+    renderAll();
+  };
+  openModal('confirmModal');
+});
+
+renderAll();
+</script>
+</body>
+</html>
